@@ -1,0 +1,116 @@
+{
+  "manifestVersion": 2,
+  "publisher": "community",
+  "name": "session-guard",
+  "displayName": "会话守卫",
+  "version": "0.1.3",
+  "description": "保护多账号会话亲和与热缓存，拒绝未登记历史对话与身份不明请求，支持分支和侧边聊天继承原账号",
+  "license": "Apache-2.0",
+  "engines": {
+    "codex-proxy-rs": "<4.0.0"
+  },
+  "main": "cpr-session-guard",
+  "runtime": "trustedProcess",
+  "contributes": {
+    "middleware": {
+      "version": 6,
+      "stages": ["request", "attempt"],
+      "inputFormats": ["openai", "anthropic", "chat_completions"],
+      "outputFormats": ["openai", "anthropic", "chat_completions"],
+      "omitBodyAt": ["attempt"]
+    },
+    "scheduler": {
+      "version": 4
+    },
+    "retry_policy": {
+      "version": 2
+    },
+    "observer": {
+      "version": 2
+    }
+  },
+  "configurationSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "enabled",
+      "showAccountUnavailableHint",
+      "rejectUnregisteredHistory",
+      "inheritBranchAndSideChat",
+      "rejectUnidentifiedRequests"
+    ],
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "title": "启用会话守卫",
+        "description": "开启后严格守护已登记会话的账号归属，避免无热缓存的历史灌入与异常迁号",
+        "default": true
+      },
+      "showAccountUnavailableHint": {
+        "type": "boolean",
+        "title": "显示账号不可用提示",
+        "description": "会话被守卫拦截或原绑定账号不可用时，向客户端返回明确的原因说明与新建会话建议",
+        "default": true
+      },
+      "rejectUnregisteredHistory": {
+        "type": "boolean",
+        "title": "拒绝未登记的历史对话",
+        "description": "拒绝携带已有历史对话上下文但未在网关登记归属账号的请求，防止冷历史灌入陌生账号",
+        "default": true
+      },
+      "inheritBranchAndSideChat": {
+        "type": "boolean",
+        "title": "分支和侧边聊天继承账号",
+        "description": "允许通过父线程谱系或历史前缀指纹识别的分支、子线程与侧边聊天继承来源会话的绑定账号",
+        "default": true
+      },
+      "rejectUnidentifiedRequests": {
+        "type": "boolean",
+        "title": "拒绝身份不明的请求",
+        "description": "拒绝未携带明确会话标识的生成请求，防止无法稳定绑定的会话跨账号漂移",
+        "default": true
+      }
+    }
+  },
+  "state": [
+    {
+      "namespace": "sessions",
+      "schemaVersion": 1,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["account_id", "provider", "created_at_ms", "updated_at_ms"],
+        "properties": {
+          "account_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "created_at_ms": { "type": "integer", "minimum": 0 },
+          "updated_at_ms": { "type": "integer", "minimum": 0 },
+          "last_warm_at_ms": { "type": ["integer", "null"], "minimum": 0 },
+          "last_cached_ratio_bp": { "type": ["integer", "null"], "minimum": 0, "maximum": 10000 }
+        }
+      },
+      "maximumRecords": 10000,
+      "maximumBytes": 8388608,
+      "maximumValueBytes": 4096
+    },
+    {
+      "namespace": "lineage",
+      "schemaVersion": 1,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["updated_at_ms"],
+        "properties": {
+          "session_key": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 },
+          "account_id": { "type": ["string", "null"], "minLength": 1, "maxLength": 256 },
+          "provider": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 },
+          "ambiguous": { "type": "boolean" },
+          "updated_at_ms": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "maximumRecords": 10000,
+      "maximumBytes": 8388608,
+      "maximumValueBytes": 4096
+    }
+  ]
+}
